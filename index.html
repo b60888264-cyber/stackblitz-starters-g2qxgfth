@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>レトロドット無限廊下 - スマホ対応入力版</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    body {
+      background-color: #020205;
+      color: #fff;
+      font-family: sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+
+    #room-counter {
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: #667;
+      font-family: monospace;
+    }
+
+    /* ゲーム画面全体 */
+    #game-container {
+      position: relative;
+      width: 100vw;
+      max-width: 320px; 
+      height: 50vh;
+      background-color: #101018; 
+      border: 6px double #4a4a5a; 
+      overflow: hidden;
+      image-rendering: pixelated; 
+      image-rendering: crisp-edges;
+    }
+
+    /* ブラウン管テレビ風横線 */
+    #game-container::after {
+      content: " ";
+      display: block;
+      position: absolute;
+      top: 0; left: 0; bottom: 0; right: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+      z-index: 90;
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+
+    /* --- 画面上のパスワード入力エリア（スマホ対応） --- */
+    #pw-header {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      background-color: rgba(16, 16, 24, 0.85);
+      border-bottom: 2px solid #3a3a4a;
+      padding: 6px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 40;
+    }
+    #pw-input {
+      width: 60px;
+      background-color: #000;
+      border: 1px solid #e5c158;
+      border-radius: 4px;
+      color: #fff;
+      font-size: 14px;
+      font-family: monospace;
+      text-align: center;
+      padding: 2px;
+      user-select: text; /* 文字入力できるように許可 */
+    }
+    #pw-btn {
+      background-color: #222233;
+      color: #e5c158;
+      border: 1px solid #4a4a5a;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 3px 8px;
+      cursor: pointer;
+    }
+    #pw-btn:active {
+      background-color: #444455;
+    }
+
+    /* --- 立体的な壁 --- */
+    #main-wall {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 45%; 
+      background: linear-gradient(#05050a, #1b1b26);
+      border-bottom: 8px solid #0f0f15; 
+      z-index: 1;
+    }
+
+    /* --- 廊下の床 --- */
+    #floor {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 55%; 
+      background-color: #282835; 
+      background-image: linear-gradient(rgba(0,0,0,0.2) 2px, transparent 2px),
+                        linear-gradient(90deg, rgba(0,0,0,0.2) 2px, transparent 2px);
+      background-size: 32px 32px;
+      z-index: 2;
+    }
+
+    /* 窓・照明・ドア */
+    .map-window { position: absolute; top: 35px; width: 28px; height: 38px; background-color: #0d1b2a; border: 3px solid #000; border-radius: 14px 14px 0 0; z-index: 2; }
+    .map-window::before { content: ''; position: absolute; left: 50%; top: 0; width: 2px; height: 100%; background-color: #000; box-shadow: 6px 0 #000, -6px 0 #000; }
+    .map-light { position: absolute; top: 40px; width: 8px; height: 8px; background-color: #ff9933; box-shadow: 0 0 15px 6px rgba(255, 153, 51, 0.6); z-index: 2; }
+    .map-light::after { content: ''; position: absolute; bottom: -6px; left: 2px; width: 4px; height: 6px; background-color: #443322; }
+    .map-door { position: absolute; background: repeating-linear-gradient(90deg, #4a3220, #4a3220 4px, #362417 4px, #362417 8px); border: 3px solid #1a100a; box-shadow: 0 4px 0 #000; }
+    .map-door::after { content: ''; position: absolute; top: 50%; width: 4px; height: 4px; background-color: #e5c158; }
+    .door-out { bottom: 0; width: 32px; height: 54px; z-index: 3; }
+    .door-out::after { right: 4px; }
+    .door-in { bottom: 0; left: 50%; transform: translateX(-50%); width: 40px; height: 20px; background: #1a100a; border: 3px solid #000; z-index: 12; }
+
+    /* 宝箱 */
+    #chest { position: absolute; width: 24px; height: 22px; background-color: #8b5a2b; border: 2px solid #000; z-index: 6; box-shadow: 0 4px 8px rgba(0,0,0,0.5); }
+    #chest::before { content: ''; position: absolute; top: 0; left: 4px; width: 12px; height: 6px; background-color: #ffcc00; border-bottom: 2px solid #000; }
+    #chest.open { background-color: #4a2f18; }
+    #chest.open::before { top: -6px; background-color: #d4af37; height: 4px; }
+    #chest.open::after { content: ''; position: absolute; top: 2px; left: 4px; width: 12px; height: 6px; background-color: #ff3366; box-shadow: 0 0 8px #ffaa00; }
+
+    /* クロノ風プレイヤー */
+    #player { position: absolute; width: 24px; height: 36px; z-index: 10; }
+    .char-hair { position: absolute; top: 0; left: 2px; width: 20px; height: 14px; background-color: #dc3545; border-radius: 4px 4px 0 0; box-shadow: -4px -2px 0 #dc3545, 4px -2px 0 #dc3545; }
+    .char-bandana { position: absolute; top: 10px; left: 2px; width: 20px; height: 4px; background-color: #ffca28; }
+    .char-face { position: absolute; top: 14px; left: 4px; width: 16px; height: 8px; background-color: #ffdbb5; }
+    .char-face::after { content: ''; position: absolute; top: 2px; left: 2px; width: 2px; height: 2px; background-color: #000; box-shadow: 10px 0 #000; }
+    .char-body { position: absolute; top: 22px; left: 4px; width: 16px; height: 10px; background-color: #0d6efd; border-radius: 2px; }
+    .char-legs { position: absolute; top: 32px; left: 5px; width: 14px; height: 4px; background-color: #f8f9fa; }
+
+    /* あけるボタンウィンドウ */
+    #action-window { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); width: 80%; background-color: #000066; border: 2px solid #fff; border-radius: 4px; box-shadow: 0 0 0 2px #000; padding: 6px; text-align: center; z-index: 50; cursor: pointer; display: none; }
+    #action-window span { color: #fff; font-size: 12px; font-weight: bold; text-shadow: 1px 1px 0 #000; }
+
+    /* 36エフェクト */
+    #effect-36 { position: absolute; font-size: 48px; font-weight: 900; color: #ffeb3b; text-shadow: 3px 3px 0 #ff5722, -3px -3px 0 #000, 3px -3px 0 #000, -3px 3px 0 #000; z-index: 80; display: none; pointer-events: none; animation: explode 0.8s ease-out forwards; }
+    @keyframes explode { 0% { transform: scale(0.3) rotate(-20deg); opacity: 0; } 50% { transform: scale(1.5) rotate(15deg); opacity: 1; } 100% { transform: scale(1.2) translateY(-40px) rotate(0deg); opacity: 0; } }
+
+    /* ゲームクリア画面 */
+    #clear-screen {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background-color: rgba(5, 5, 15, 0.95);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      display: none; 
+    }
+    .clear-title {
+      font-size: 32px;
+      font-weight: bold;
+      color: #ffeb3b;
+      text-shadow: 3px 3px 0 #e91e63, -2px -2px 0 #000;
+      margin-bottom: 20px;
+      animation: pulse 1s infinite alternate;
+    }
+    @keyframes pulse { 0% { transform: scale(1); } 100% { transform: scale(1.1); } }
+    .restart-btn {
+      background-color: #0d6efd; color: white; border: 3px solid #fff; border-radius: 6px;
+      font-size: 14px; font-weight: bold; padding: 10px 20px; cursor: pointer; box-shadow: 0 4px 0 #000;
+    }
+    .restart-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #000; }
+
+    /* 操作用パッド */
+    #controls { display: grid; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 60px); gap: 10px; margin-top: 15px; z-index: 20; }
+    .btn { background-color: #1a1a24; color: #aaa; border: 3px solid #3a3a4a; border-radius: 6px; font-size: 18px; font-weight: bold; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .btn:active { background-color: #3a3a4a; color: #fff; }
+    .empty { visibility: hidden; }
+  </style>
+</head>
+<body>
+
+  <div id="room-counter">AREA_X: 00_[PASSAGE]</div>
+
+  <div id="game-container">
+    <div id="pw-header">
+      <span style="font-size: 11px; color: #aaa; font-family: monospace;">PASS:</span>
+      <input type="number" id="pw-input" placeholder="??" pattern="\d*">
+      <button id="pw-btn">解除</button>
+    </div>
+
+    <div id="main-wall"></div>
+    <div id="floor"></div>
+    
+    <div id="player">
+      <div class="char-hair"></div>
+      <div class="char-bandana"></div>
+      <div class="char-face"></div>
+      <div class="char-body"></div>
+      <div class="char-legs"></div>
+    </div>
+
+    <div id="chest" style="display: none;"></div>
+
+    <div id="action-window">
+      <span>▶ あける</span>
+    </div>
+
+    <div id="effect-36">36！</div>
+
+    <div id="clear-screen">
+      <div class="clear-title">GAME CLEAR!!</div>
+      <button class="restart-btn" id="btn-restart">もう一度あそぶ</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div class="empty"></div>
+    <div class="btn" id="btn-up">▲</div>
+    <div class="empty"></div>
+    <div class="btn" id="btn-left">◀</div>
+    <div class="empty"></div>
+    <div class="btn" id="btn-right">▶</div>
+    <div class="empty"></div>
+    <div class="btn" id="btn-down">▼</div>
+    <div class="empty"></div>
+  </div>
+
+  <script>
+    const player = document.getElementById('player');
+    const container = document.getElementById('game-container');
+    const mainWall = document.getElementById('main-wall');
+    const roomCounter = document.getElementById('room-counter');
+    const chest = document.getElementById('chest');
+    const actionWindow = document.getElementById('action-window');
+    const effect36 = document.getElementById('effect-36');
+    const pwInput = document.getElementById('pw-input');
+    const pwBtn = document.getElementById('pw-btn');
+    const clearScreen = document.getElementById('clear-screen');
+    const btnRestart = document.getElementById('btn-restart');
+
+    const speed = 6; 
+    let playerX = 0; let playerY = 0;
+    let roomX = 0; let roomY = 0; 
+
+    let chestX = 148; let chestY = 170;
+    let isChestOpen = false;
+    let isCleared = false;
+
+    let mapObjects = [];
+
+    function generateMapObjects() {
+      mapObjects.forEach(obj => obj.remove());
+      mapObjects = [];
+      actionWindow.style.display = 'none'; 
+
+      const seed = Math.abs(roomX * 7 + 11);
+
+      if (roomY === 0) {
+        chest.style.display = 'none'; 
+        if (seed % 2 === 0) {
+          createDecoration('map-window', 50); createDecoration('map-window', 240);
+        } else {
+          createDecoration('map-window', 140);
+        }
+        createDecoration('map-light', 20); createDecoration('map-light', 290);
+
+        const doorCount = (seed % 2) + 1;
+        for (let i = 0; i < doorCount; i++) {
+          const doorEl = document.createElement('div');
+          doorEl.className = 'map-door door-out';
+          const dLeft = 80 + i * 110 + (seed % 3) * 10;
+          doorEl.style.left = dLeft + 'px';
+          mainWall.appendChild(doorEl);
+          mapObjects.push(doorEl);
+        }
+      } else {
+        isChestOpen = false;
+        chest.className = ''; 
+        chest.style.left = chestX + 'px'; chest.style.top = chestY + 'px';
+        chest.style.display = 'block'; 
+
+        const doorInEl = document.createElement('div');
+        doorInEl.className = 'map-door door-in';
+        container.appendChild(doorInEl);
+        mapObjects.push(doorInEl);
+
+        const roomLight = document.createElement('div');
+        roomLight.className = 'map-light';
+        roomLight.style.left = '50%'; roomLight.style.transform = 'translateX(-50%)';
+        mainWall.appendChild(roomLight);
+        mapObjects.push(roomLight);
+      }
+
+      updateCounter();
+    }
+
+    function createDecoration(className, leftPx) {
+      const el = document.createElement('div'); el.className = className; el.style.left = leftPx + 'px';
+      mainWall.appendChild(el); mapObjects.push(el);
+    }
+
+    function updateCounter() {
+      if (roomY === 0) {
+        roomCounter.innerText = `AREA_X: ${String(roomX).padStart(2, '0')}_[PASSAGE]`;
+      } else {
+        roomCounter.innerText = `AREA_X: ${String(roomX).padStart(2, '0')}_[ROOM]`;
+      }
+    }
+
+    function checkChestProximity() {
+      if (roomY === 1 && !isChestOpen) {
+        const pCenterX = playerX + 12; const pCenterY = playerY + 18;
+        const cCenterX = chestX + 12; const cCenterY = chestY + 11;
+        const distance = Math.sqrt(Math.pow(pCenterX - cCenterX, 2) + Math.pow(pCenterY - cCenterY, 2));
+        if (distance < 50) { actionWindow.style.display = 'block'; } else { actionWindow.style.display = 'none'; }
+      } else { actionWindow.style.display = 'none'; }
+    }
+
+    function openChest() {
+      if (isChestOpen) return;
+      isChestOpen = true;
+      chest.className = 'open'; 
+      actionWindow.style.display = 'none'; 
+
+      effect36.style.left = (chestX - 10) + 'px';
+      effect36.style.top = (chestY - 30) + 'px';
+      effect36.style.display = 'block';
+
+      setTimeout(() => { effect36.style.display = 'none'; }, 800);
+    }
+
+    actionWindow.addEventListener('click', openChest);
+
+    // --- 新しい画面上パスワード入力のチェック処理 ---
+    pwBtn.addEventListener('click', () => {
+      if (isCleared) return;
+      if (pwInput.value === "36") {
+        pwInput.blur(); // キーボードを閉じる
+        triggerClear();
+      } else {
+        alert("何も起きないようだ...");
+        pwInput.value = "";
+      }
+    });
+
+    function triggerClear() {
+      isCleared = true;
+      clearScreen.style.display = 'flex';
+    }
+
+    btnRestart.addEventListener('click', () => {
+      isCleared = false;
+      clearScreen.style.display = 'none';
+      pwInput.value = ""; // 入力欄をクリア
+      roomX = 0; roomY = 0;
+      playerX = container.clientWidth / 2 - 12;
+      playerY = container.clientHeight - 60;
+      generateMapObjects();
+      updatePosition();
+    });
+
+    function updatePosition() {
+      if (isCleared) return; 
+
+      const pWidth = 24; const pHeight = 36;
+      const width = container.clientWidth || 320; const height = container.clientHeight || 320;
+      const wallBottomY = mainWall.clientHeight; 
+      const floorBottomY = height - pHeight - 6;
+
+      if (playerX < 0) {
+        if (roomY === 0) { roomX--; playerX = width - pWidth - 6; generateMapObjects(); }
+        else { playerX = 0; }
+      }
+      if (playerX > width - pWidth) {
+        if (roomY === 0) { roomX++; playerX = 6; generateMapObjects(); }
+        else { playerX = width - pWidth; }
+      }
+
+      if (roomY === 0) {
+        if (playerY > floorBottomY) playerY = floorBottomY;
+        if (playerY < wallBottomY - 4) {
+          let enteredDoor = false;
+          const doorsOut = document.querySelectorAll('.door-out');
+          doorsOut.forEach(door => {
+            const dLeft = door.offsetLeft; const dWidth = door.clientWidth;
+            if (playerX + pWidth > dLeft && playerX < dLeft + dWidth) {
+              roomY = 1; generateMapObjects();
+              playerX = width / 2 - pWidth / 2; playerY = floorBottomY - 20;
+              enteredDoor = true;
+            }
+          });
+          if (!enteredDoor) playerY = wallBottomY - 4; 
+        }
+      } else {
+        // パスワード枠に被らないように上の境界線を少し下げて調整
+        if (playerY < wallBottomY + 10) playerY = wallBottomY + 10; 
+        if (playerY > floorBottomY - 2) {
+          roomY = 0; generateMapObjects();
+          playerX = width / 2 - pWidth / 2; playerY = wallBottomY + 15; 
+        }
+      }
+
+      player.style.left = playerX + 'px';
+      player.style.top = playerY + 'px';
+
+      checkChestProximity();
+    }
+
+    function tryMove(dx, dy) {
+      playerX += dx; playerY += dy;
+      updatePosition();
+    }
+
+    setTimeout(() => {
+      playerX = container.clientWidth / 2 - 12; playerY = container.clientHeight - 60;
+      generateMapObjects(); updatePosition();
+    }, 100);
+
+    // キーボード操作
+    window.addEventListener('keydown', (e) => {
+      // 入力欄にフォーカスがある時は移動キーを無効化する（文字入力の邪魔をしないため）
+      if (document.activeElement === pwInput) return;
+
+      switch (e.key) {
+        case 'ArrowUp': case 'w': case 'W': tryMove(0, -speed); break;
+        case 'ArrowDown': case 's': case 'S': tryMove(0, speed); break;
+        case 'ArrowLeft': case 'a': case 'A': tryMove(-speed, 0); break;
+        case 'ArrowRight': case 'd': case 'D': tryMove(speed, 0); break;
+        case 'Enter': case ' ': 
+          if (actionWindow.style.display === 'block') openChest();
+          break;
+      }
+    });
+
+    // パッド操作
+    function setupButton(id, moveFn) {
+      const btn = document.getElementById(id); let interval;
+      const startMove = (e) => { e.preventDefault(); clearInterval(interval); moveFn(); interval = setInterval(moveFn, 60); };
+      const stopMove = () => clearInterval(interval);
+      btn.addEventListener('mousedown', startMove); btn.addEventListener('touchstart', startMove);
+      window.addEventListener('mouseup', stopMove); window.addEventListener('touchend', stopMove);
+    }
+    setupButton('btn-up', () => tryMove(0, -speed)); setupButton('btn-down', () => tryMove(0, speed));
+    setupButton('btn-left', () => tryMove(-speed, 0)); setupButton('btn-right', () => tryMove(speed, 0));
+  </script>
+</body>
+</html>
